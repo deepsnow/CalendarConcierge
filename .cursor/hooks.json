@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      {
+        "command": "node .cursor/hooks/record-prompt.mjs prompt",
+        "timeout": 10
+      }
+    ],
+    "afterAgentResponse": [
+      {
+        "command": "node .cursor/hooks/record-prompt.mjs response",
+        "timeout": 10
+      }
+    ]
+  }
+}

@@ -1,0 +1,170 @@
+# Recommended architecture
+
+## Overview
+
+Build a distributed, event-driven web application. Parents use a responsive website from any browser. Behind it, independently scaled services collect schedule messages, interpret them, keep each household's calendar current, and notify the right people when something changes.
+
+The design rests on four choices:
+
+1. **Collect only what the parent chooses to share.** Each source is connected through an official integration or a forwarding address, and is limited to the senders the parent names.
+2. **Treat every incoming message as untrusted.** Messages are validated, and uncertain interpretations wait for a parent's approval.
+3. **Isolate each household.** Data is separated by household in the database and encrypted with a key unique to that household.
+4. **Keep card data out of the system.** A certified payment processor handles payments on its own hosted pages.
+
+```mermaid
+flowchart LR
+  Browser[Parent's browser] --> Edge[CDN and web firewall]
+  Edge --> Web[Web app and API]
+  Web --> IdP[Identity provider]
+  Web --> DB[(PostgreSQL)]
+  Web --> Pay[Payment processor]
+
+  Sources[Email, texts, calendar feeds, partner apps, uploads] --> Ingest[Ingestion connectors]
+  Ingest --> Raw[(Encrypted raw messages)]
+  Ingest --> Queue[[Message queue]]
+  Queue --> Extract[Schedule extraction workers]
+  Extract --> Reconcile[Reconciliation service]
+  Reconcile --> DB
+  Reconcile --> Notify[Notification service]
+  Notify --> Browser
+```
+
+## Components
+
+| Component | Responsibility | Suggested technology |
+| --- | --- | --- |
+| Web client | Sign-up, household setup, calendar, change inbox, source settings | Next.js and TypeScript, installable as a progressive web app |
+| Edge | TLS termination, caching of static assets, bot and attack filtering | CDN with a web application firewall and DDoS protection |
+| Identity | Accounts, passkeys, multifactor authentication, sessions | Managed identity provider such as Auth0, Clerk, or Amazon Cognito |
+| Core API | Households, children, activities, sources, permissions, events | TypeScript service organized into modules |
+| Ingestion connectors | Receive or fetch messages from each kind of source | Small workers, one per source type |
+| Message queue | Buffer incoming work and retry failures | Managed queue such as Amazon SQS or Google Pub/Sub |
+| Extraction workers | Turn messages into structured schedule updates | Rules and calendar parsers first, then a language model |
+| Reconciliation | Match updates to existing events and decide whether to apply or ask | Deterministic service logic |
+| Notifications | Deliver change alerts and daily summaries | Web push, email, and SMS providers |
+| Data stores | Structured records and encrypted attachments | PostgreSQL and object storage |
+| Payments | Subscriptions and invoices | Stripe or Adyen hosted checkout |
+
+Start with the core API as one well-modularized service and run ingestion, extraction, and notifications as separate workers. Those workers have different scaling and security needs. Split further services out only when load or team size calls for it.
+
+## How a schedule change flows
+
+1. A coach emails that soccer practice has moved from Tuesday at 5:00 to Wednesday at 6:00 because of rain.
+2. The email connector receives the message, checks that the sender is one the parent approved, and stores the original in encrypted storage.
+3. A queue entry carries only an identifier. The message content stays out of the queue and out of logs.
+4. An extraction worker identifies the activity, the original event, and the new day, time, and venue.
+5. Reconciliation finds the matching event on the child's calendar and computes the difference.
+6. A high-confidence change from a trusted source is applied, and the parent can undo it. Anything ambiguous goes to a review inbox.
+7. The notification service alerts the parents and updates any linked external calendars.
+
+## Connecting sources
+
+Each channel has different technical limits, so the app should offer the most reliable official route for each one.
+
+| Source | Recommended connection | Notes |
+| --- | --- | --- |
+| Email | A private forwarding address for each household, or an optional Gmail or Outlook connection filtered to chosen senders | Gmail read access is a restricted scope and requires Google's security assessment. Forwarding is the simpler starting point. |
+| Text messages | A dedicated inbound number to which parents forward texts, plus a share action from the phone | A website cannot read a phone's text inbox. Automated forwarding depends on the phone's operating system. |
+| Facebook | Facebook's email notifications forwarded to the app, or pasted and shared posts | Meta has sharply limited third-party access to Groups. Do not scrape Facebook or ask for Facebook passwords. |
+| Team and activity apps such as GameChanger, TeamSnap, and SportsEngine | Official APIs or partnerships, calendar subscription feeds, and the app's own email notifications | Calendar feeds are widely available and structured. Never store a parent's password for another service. |
+| Anything else | Paste text, upload a screenshot or PDF, or enter an event by hand | Covers flyers, printed schedules, and services with no integration. |
+
+Each source record stores the channel, the approved senders, the child and activity it belongs to, and whether changes may be applied automatically.
+
+## Interpreting messages
+
+- Parse structured data such as iCalendar feeds directly.
+- Use a language model for free-form text and images. Require output in a fixed schema with dates, times, time zones, venues, and a confidence score.
+- Give the model no ability to change data or call other systems. Reconciliation validates its output and makes the change.
+- Send the model only the text it needs, and remove unrelated personal details first.
+- Use a model provider under a contract that prohibits training on customer data and limits retention, or run the model inside the app's own cloud account.
+- Resolve relative dates such as "tomorrow" against the time the message was sent and the household's time zone.
+- Keep a history of every event revision so parents can see what changed, why, and which message caused it.
+
+## Data model
+
+- **User**: a parent or other adult account holder.
+- **Household**: the unit of sharing and billing.
+- **Membership**: a user's role in a household, such as owner, co-parent, caregiver, or viewer.
+- **Child**: a nickname or first name and an optional age range. Full birth dates, school names, and photos are not required.
+- **Activity**: a team, class, or group linked to a child.
+- **Source**: a monitored channel and its approved senders.
+- **InboundMessage**: the encrypted original and its processing status.
+- **Event** and **EventRevision**: the current schedule and its change history.
+- **ChangeProposal**: an update waiting for review.
+- **NotificationPreference**: how and when each user is alerted.
+- **Subscription**: the payment processor's customer and subscription identifiers.
+- **AuditEvent**: a record of security-relevant actions.
+
+## Security and privacy
+
+### Identity and access
+
+- Offer passkeys as the default sign-in and support authenticator-app multifactor authentication.
+- Use short-lived sessions in secure, HttpOnly cookies, and require re-authentication for sensitive actions such as exporting data or changing household members.
+- Enforce household roles on every request, and back that up with PostgreSQL row-level security.
+- Give caregivers limited, optionally time-bound access, and let owners revoke access immediately.
+- Record sign-ins, permission changes, exports, and deletions in a tamper-evident audit log that parents can review.
+
+### Encryption and key management
+
+- Use TLS 1.3 for all traffic and mutual TLS between internal services.
+- Encrypt stored data with AES-256. Use envelope encryption with a separate data key for each household, protected by a cloud key management service backed by hardware security modules.
+- Apply additional field-level encryption to the most sensitive fields, such as children's names, venues, and message bodies.
+- Store integration tokens in a secrets manager and rotate them.
+- Destroying a household's key on account deletion makes remaining encrypted copies unreadable.
+
+### Data minimization and retention
+
+- Collect the least information needed to run the calendar.
+- Delete raw messages after a short, configurable period and keep only the resulting schedule data.
+- Let parents view, export, correct, and delete their data from the app.
+- Do not sell data or use children's information for advertising.
+- Offer discreet notifications that hide names and locations on lock screens.
+- Use revocable, unguessable links for external calendar subscriptions.
+
+### Application and infrastructure security
+
+- Follow OWASP ASVS and protect against injection, cross-site scripting, and cross-site request forgery.
+- Set a strict content security policy and security headers.
+- Rate-limit sign-in, API calls, and inbound message addresses.
+- Verify SPF, DKIM, and DMARC on inbound email and scan attachments for malware.
+- Run services in private networks with least-privilege permissions.
+- Keep personal data out of logs, metrics, and error reports.
+- Scan code and dependencies continuously, maintain a software bill of materials, and commission regular independent penetration tests.
+- Keep encrypted backups in a separate account and test restores.
+- Maintain an incident response plan with breach notification procedures.
+
+## Compliance targets
+
+| Area | Standard | How the design addresses it |
+| --- | --- | --- |
+| Privacy | GDPR and UK GDPR | Lawful basis, consent records, data subject rights, data processing agreements, and privacy impact assessments |
+| US privacy | CCPA/CPRA and other state privacy laws | Notice, access, deletion, correction, and opt-out controls |
+| Children's privacy | COPPA and state children's privacy and age-appropriate design laws | Accounts are for adults. Children's data is treated as sensitive, and child-facing access is deferred until reviewed by counsel. |
+| Payments | PCI DSS 4.0.1 | Hosted checkout keeps card numbers off the app's servers, aiming for the SAQ A scope |
+| Security assurance | SOC 2 Type II, ISO/IEC 27001, ISO/IEC 27701 | Documented controls, monitoring, vendor management, and independent audits |
+| Risk management | NIST Cybersecurity Framework 2.0 and NIST Privacy Framework | Structured governance and risk assessment |
+| Application security | OWASP ASVS | Verification requirements for design, code, and testing |
+| Messaging | CAN-SPAM and TCPA | Consent and opt-out for email and text notifications |
+| Accessibility | WCAG 2.2 AA | Usable across devices and assistive technologies |
+
+If the app later partners with schools or handles medical information, FERPA or HIPAA may apply and would need a separate review. Compliance should be confirmed by qualified legal and audit professionals before launch.
+
+## Reliability and scale
+
+- Deploy across multiple availability zones, with a standby region for disaster recovery.
+- Scale stateless services horizontally and let queues absorb bursts, such as many cancellations during a storm.
+- Make every worker idempotent so a retried message cannot create duplicate events.
+- Send repeatedly failing messages to a dead-letter queue and alert operators.
+- Monitor latency, error rates, and queue depth, and alert when a source stops delivering expected updates.
+- Offer regional data residency for customers who need it.
+
+## Suggested build order
+
+1. Accounts, households, children, activities, and a shared calendar.
+2. Email forwarding, calendar feeds, and manual uploads, with parent review of extracted changes.
+3. Notifications, change history, and external calendar sync.
+4. Text forwarding, mailbox connections, and partner integrations.
+5. Subscriptions and billing.
+6. Formal compliance audits and broader availability.
