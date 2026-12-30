@@ -1,4 +1,4 @@
-# Busy Family Calendar project instructions
+# CalendarConcierge project instructions
 
 ## Prompt history
 

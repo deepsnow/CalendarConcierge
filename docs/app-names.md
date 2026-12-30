@@ -1,6 +1,6 @@
 # Suggested app names
 
-These names follow the style of "Family Schedule Wizard": plain words that tell a parent what the app does.
+The project is named **CalendarConcierge**. These names were the original suggestions, in the style of "Family Schedule Wizard": plain words that tell a parent what the app does.
 
 | Name | Why it fits |
 | --- | --- |

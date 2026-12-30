@@ -1,4 +1,4 @@
-# Busy Family Calendar
+# CalendarConcierge
 
 A planned web app that helps parents keep up with their children's extracurricular schedules. It gathers updates from the email, text messages, social media, and team apps that coaches and instructors use, and shows one current calendar for the household.
 
