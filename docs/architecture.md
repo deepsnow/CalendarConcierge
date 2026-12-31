@@ -4,12 +4,13 @@
 
 Build a distributed, event-driven web application. Parents use a responsive website from any browser. Behind it, independently scaled services collect schedule messages, interpret them, keep each household's calendar current, and notify the right people when something changes.
 
-The design rests on four choices:
+The design rests on five choices:
 
 1. **Collect only what the parent chooses to share.** Each source is connected through an official integration or a forwarding address, and is limited to the senders the parent names.
 2. **Treat every incoming message as untrusted.** Messages are validated, and uncertain interpretations wait for a parent's approval.
 3. **Isolate each household.** Data is separated by household in the database and encrypted with a key unique to that household.
 4. **Keep card data out of the system.** A certified payment processor handles payments on its own hosted pages.
+5. **Meet each household where its calendar already is.** A household can keep using its existing online family calendar, and CalendarConcierge provides a calendar only when the household needs one.
 
 ```mermaid
 flowchart LR
@@ -25,6 +26,8 @@ flowchart LR
   Queue --> Extract[Schedule extraction workers]
   Extract --> Reconcile[Reconciliation service]
   Reconcile --> DB
+  Reconcile --> CalSync[Calendar sync]
+  CalSync --> External[(Household's own calendar, such as Google or Outlook)]
   Reconcile --> Notify[Notification service]
   Notify --> Browser
 ```
@@ -41,6 +44,7 @@ flowchart LR
 | Message queue | Buffer incoming work and retry failures | Managed queue such as Amazon SQS or Google Pub/Sub |
 | Extraction workers | Turn messages into structured schedule updates | Rules and calendar parsers first, then a language model |
 | Reconciliation | Match updates to existing events and decide whether to apply or ask | Deterministic service logic |
+| Calendar sync | Keep the household's chosen calendar and CalendarConcierge's records consistent | Google Calendar API and Microsoft Graph connectors |
 | Notifications | Deliver change alerts and daily summaries | Web push, email, and SMS providers |
 | Data stores | Structured records and encrypted attachments | PostgreSQL and object storage |
 | Payments | Subscriptions and invoices | Stripe or Adyen hosted checkout |
@@ -55,7 +59,30 @@ Start with the core API as one well-modularized service and run ingestion, extra
 4. An extraction worker identifies the activity, the original event, and the new day, time, and venue.
 5. Reconciliation finds the matching event on the child's calendar and computes the difference.
 6. A high-confidence change from a trusted source is applied, and the parent can undo it. Anything ambiguous goes to a review inbox.
-7. The notification service alerts the parents and updates any linked external calendars.
+7. The notification service alerts the parents and updates the household's calendar.
+
+## Household calendars
+
+Each household chooses where its family calendar lives.
+
+- **Use an existing calendar.** A household that already keeps a primary, central family calendar in an online service can name it as its calendar of record. The service must offer a secure API that CalendarConcierge can reach over the internet with the household's authorization. Examples include Google Calendar and Microsoft 365 Outlook Calendar. The household does not need to migrate to a new calendar unless it wants to.
+- **Use the CalendarConcierge calendar.** A household without a primary, central, online-accessible calendar gets one from CalendarConcierge. The app's calendar view, change history, and notifications work the same way in either case.
+
+### Connecting an existing calendar
+
+- The household owner signs in to the calendar provider and grants access through its standard authorization flow, such as OAuth. CalendarConcierge never asks for the provider's password.
+- The owner picks the specific calendar to use, such as a shared "Family" calendar, and chooses whether CalendarConcierge may create and update events on it or only read it.
+- Request only the calendar permissions the household's choice requires.
+- Store the provider's access and refresh tokens encrypted in the secrets manager, and let the owner disconnect the calendar at any time, which revokes the tokens.
+
+### Keeping calendars in sync
+
+- CalendarConcierge keeps its own record of each activity event, with its change history and the message that caused each change. That record is what reconciliation and review use.
+- When a change is applied, calendar sync writes it to the household's calendar. Each event carries a stable identifier so an update changes the existing entry and never creates a duplicate.
+- Calendar sync also reads the household's calendar, using the provider's change notifications where available, so edits a parent makes directly in Google or Outlook are picked up and reflected in CalendarConcierge.
+- If both sides changed the same event, the more recent edit wins when the two edits do not conflict. Otherwise the event goes to the review inbox for a parent to resolve.
+- If the provider is unavailable or authorization expires, changes queue until the connection recovers, and the household owner is notified.
+- Other household members can keep subscribing to the calendar through their provider's normal sharing, so they do not need CalendarConcierge accounts to see the schedule.
 
 ## Connecting sources
 
@@ -85,6 +112,7 @@ Each source record stores the channel, the approved senders, the child and activ
 
 - **User**: a parent or other adult account holder.
 - **Household**: the unit of sharing and billing.
+- **CalendarConnection**: the household's calendar of record, either a connected external calendar or the CalendarConcierge calendar, with the chosen calendar, permissions, and encrypted provider tokens.
 - **Membership**: a user's role in a household, such as owner, co-parent, caregiver, or viewer.
 - **Child**: a nickname or first name and an optional age range. Full birth dates, school names, and photos are not required.
 - **Activity**: a team, class, or group linked to a child.
@@ -111,7 +139,7 @@ Each source record stores the channel, the approved senders, the child and activ
 - Use TLS 1.3 for all traffic and mutual TLS between internal services.
 - Encrypt stored data with AES-256. Use envelope encryption with a separate data key for each household, protected by a cloud key management service backed by hardware security modules.
 - Apply additional field-level encryption to the most sensitive fields, such as children's names, venues, and message bodies.
-- Store integration tokens in a secrets manager and rotate them.
+- Store integration tokens, including calendar provider tokens, in a secrets manager and rotate them.
 - Destroying a household's key on account deletion makes remaining encrypted copies unreadable.
 
 ### Data minimization and retention
@@ -162,9 +190,9 @@ If the app later partners with schools or handles medical information, FERPA or 
 
 ## Suggested build order
 
-1. Accounts, households, children, activities, and a shared calendar.
+1. Accounts, households, children, activities, and the CalendarConcierge calendar.
 2. Email forwarding, calendar feeds, and manual uploads, with parent review of extracted changes.
-3. Notifications, change history, and external calendar sync.
+3. Notifications, change history, and connections to existing Google and Outlook family calendars.
 4. Text forwarding, mailbox connections, and partner integrations.
 5. Subscriptions and billing.
 6. Formal compliance audits and broader availability.
