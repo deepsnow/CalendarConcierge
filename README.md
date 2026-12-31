@@ -20,4 +20,4 @@ The automatic recorder needs Node.js on your PATH. If Node.js is unavailable, `A
 
 ## Running locally
 
-There is no application code to run yet. Clone this project into `C:\doug\ai_code\grok\busy_family_calendar` and open that folder in Grok Build to continue.
+There is no application code to run yet. The canonical local copy of this project is `C:\doug\ai_code\grok\calendarconcierge`. Open that folder in Grok Build to continue.
