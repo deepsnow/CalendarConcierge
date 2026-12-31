@@ -20,7 +20,7 @@ flowchart LR
   Web --> DB[(PostgreSQL)]
   Web --> Pay[Payment processor]
 
-  Sources[Email, texts, calendar feeds, partner apps, uploads] --> Ingest[Ingestion connectors]
+  Sources[Email, texts, calendar feeds, shared calendars, partner apps, uploads] --> Ingest[Ingestion connectors]
   Ingest --> Raw[(Encrypted raw messages)]
   Ingest --> Queue[[Message queue]]
   Queue --> Extract[Schedule extraction workers]
@@ -94,9 +94,20 @@ Each channel has different technical limits, so the app should offer the most re
 | Text messages | A dedicated inbound number to which parents forward texts, plus a share action from the phone | A website cannot read a phone's text inbox. Automated forwarding depends on the phone's operating system. |
 | Facebook | Facebook's email notifications forwarded to the app, or pasted and shared posts | Meta has sharply limited third-party access to Groups. Do not scrape Facebook or ask for Facebook passwords. |
 | Team and activity apps such as GameChanger, TeamSnap, and SportsEngine | Official APIs or partnerships, calendar subscription feeds, and the app's own email notifications | Calendar feeds are widely available and structured. Never store a parent's password for another service. |
+| Shared external calendars, such as a public school's calendar of practice, competition, and performance schedules | The calendar's public subscription address, usually an iCalendar or webcal link, or its calendar API when one is offered | The parent pastes the link and links it to a child and activity. CalendarConcierge checks the calendar on a schedule and treats each added, changed, or removed event as a schedule update. |
 | Anything else | Paste text, upload a screenshot or PDF, or enter an event by hand | Covers flyers, printed schedules, and services with no integration. |
 
-Each source record stores the channel, the approved senders, the child and activity it belongs to, and whether changes may be applied automatically.
+Each source record stores the channel, the approved senders or calendar link, the child and activity it belongs to, and whether changes may be applied automatically.
+
+### Shared external calendars
+
+A shared external calendar is a calendar that an organization publishes for many families, such as a public school's athletics or performing arts calendar. It is a source of schedule information, separate from the household's own calendar of record.
+
+- The parent supplies the calendar's subscription link and chooses which child and activity it belongs to. A filter, such as keywords for a team or grade, limits updates to the relevant events.
+- A connector fetches the calendar at a regular interval and compares it with the previous copy. New, moved, canceled, and relocated events become schedule updates that flow through extraction, reconciliation, and review like any other source.
+- Because the calendar is published by the organization itself, changes from it can be treated as trusted and applied automatically, with the parent able to undo them.
+- The connector accepts only secure `https` or `webcal` links, refuses links that point to private or internal network addresses, and limits the size of each download.
+- If a calendar stops responding or changes format, the household is notified so the parent knows updates from that source have paused.
 
 ## Interpreting messages
 
@@ -191,7 +202,7 @@ If the app later partners with schools or handles medical information, FERPA or 
 ## Suggested build order
 
 1. Accounts, households, children, activities, and the CalendarConcierge calendar.
-2. Email forwarding, calendar feeds, and manual uploads, with parent review of extracted changes.
+2. Email forwarding, calendar feeds, shared external calendars, and manual uploads, with parent review of extracted changes.
 3. Notifications, change history, and connections to existing Google and Outlook family calendars.
 4. Text forwarding, mailbox connections, and partner integrations.
 5. Subscriptions and billing.
