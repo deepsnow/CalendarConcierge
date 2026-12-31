@@ -1,23 +1,51 @@
 # CalendarConcierge
 
-A planned web app that helps parents keep up with their children's extracurricular schedules. It gathers updates from the email, text messages, social media, and team apps that coaches and instructors use, and shows one current calendar for the household.
+CalendarConcierge helps parents keep up with their children's extracurricular schedules. It gathers the schedules that schools, teams, and instructors publish and shows the household one up-to-date calendar.
 
-This project currently holds the product concept, suggested names, and the recommended architecture.
+In this project, the **canonical calendar** is the built-in CalendarConcierge calendar. A household's preferred calendar, such as its own Google or Outlook calendar, is a separate thing.
 
-## Contents
+## Prototype
 
-- `docs/app-names.md`: suggested names for the app.
+The first prototype is a Python web app with these pages:
+
+- **Welcome** (`/`): an introduction to CalendarConcierge.
+- **Sign in** (`/sign-in`): shows the signed-in viewer. The published app uses Grok Build sign-in.
+- **Canonical calendar** (`/calendar`): a month view of every tracked event, with filters for each child.
+- **Children and sources** (`/setup`): add children and link a shared Google calendar to each child.
+- **Manage sources** (`/sources`): refresh or remove sources and see when each was last read.
+
+The prototype supports one source type: shared, external calendars from Google, such as a public school's athletics calendar. Paste the calendar's public or secret address in iCal format, or its embed link. An optional keyword limits a busy calendar to one team or activity.
+
+### How it is built
+
+- Server: Python with FastAPI, Jinja templates, and plain CSS. Custom server-side code is Python.
+- Calendar reading: `icalendar` and `recurring-ical-events`, with repeating events expanded.
+- Data: Postgres when `DATABASE_URL` is set, and a local SQLite file in `.local-data/` otherwise.
+- Sign-in: the published app verifies the Grok Build identity token on each request. Locally, a simulated viewer named Dev Viewer stands in.
+
+### Run locally
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 43127
+```
+
+Then open http://127.0.0.1:43127.
+
+To try it, add a child and use Google's public US holidays calendar:
+`https://calendar.google.com/calendar/ical/en.usa%23holiday%40group.v.calendar.google.com/public/basic.ics`
+
+### Tests
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+## Other contents
+
+- `docs/app-names.md`: the name suggestions that led to CalendarConcierge.
 - `docs/architecture.md`: the recommended architecture, security design, and compliance targets.
 - `prompt-history/`: a timestamped record of each prompt and its response.
 - `AGENTS.md`: instructions for agents working in this project.
-- `.cursor/hooks.json` and `.cursor/hooks/record-prompt.mjs`: automatic recording of prompts and responses.
-
-## Prompt history
-
-Each exchange is saved as one Markdown file in `prompt-history/`, named with its Eastern Time timestamp, for example `2026-12-28_15-44-00-EST.md`. The file contains the prompt followed by the response.
-
-The automatic recorder needs Node.js on your PATH. If Node.js is unavailable, `AGENTS.md` directs the agent to write the record itself.
-
-## Running locally
-
-There is no application code to run yet. Clone this project into `C:\doug\ai_code\grok\busy_family_calendar` and open that folder in Grok Build to continue.
+- `.cursor/hooks.json` and `.cursor/hooks/record-prompt.mjs`: automatic recording of prompts and responses. The recorder needs Node.js on your PATH.

@@ -11,6 +11,11 @@ The project hook in `.cursor/hooks.json` creates that file when a prompt is subm
 - If a record exists in a local session and you are not committing anything, leave it for the hook to complete.
 - Keep the prompt verbatim. Do not edit or delete earlier records.
 
+## Terminology and technology
+
+- "Canonical calendar" means the built-in CalendarConcierge calendar, not a household's preferred calendar.
+- Custom server-side and edge components are written in Python.
+
 ## Project purpose
 
 This project is a distributed web app that helps parents track their children's extracurricular schedules and catch changes announced by teams, coaches, and instructors across different channels. The recommended design is in `docs/architecture.md`. Protecting the privacy of parents and children is a core requirement for every change.

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CalendarConcierge{% endblock %}</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">Calendar<span>Concierge</span></a>
+    <nav aria-label="Main">
+      {% if identity.verified %}
+        <a href="/calendar" {% if path == "/calendar" %}aria-current="page"{% endif %}>Calendar</a>
+        <a href="/setup" {% if path == "/setup" %}aria-current="page"{% endif %}>Children and sources</a>
+        <a href="/sources" {% if path == "/sources" %}aria-current="page"{% endif %}>Manage sources</a>
+        <a class="viewer" href="/sign-in">{{ identity.name or "Signed in" }}</a>
+      {% else %}
+        <a class="button small" href="/sign-in">Sign in</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="footer">
+    <p>CalendarConcierge prototype. It reads shared Google calendars and shows them on your canonical calendar.</p>
+  </footer>
+</body>
+</html>

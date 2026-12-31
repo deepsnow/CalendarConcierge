@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}{{ month_label }} · CalendarConcierge{% endblock %}
+{% block content %}
+<section class="calendar-head">
+  <div>
+    <p class="eyebrow">Canonical calendar</p>
+    <h1>{{ month_label }}</h1>
+  </div>
+  <div class="month-nav">
+    <a class="button secondary small" href="/calendar?month={{ previous }}{% if selected %}&child={{ selected }}{% endif %}" aria-label="Previous month">Previous</a>
+    <a class="button secondary small" href="/calendar?month={{ current }}{% if selected %}&child={{ selected }}{% endif %}">Today</a>
+    <a class="button secondary small" href="/calendar?month={{ following }}{% if selected %}&child={{ selected }}{% endif %}" aria-label="Next month">Next</a>
+  </div>
+</section>
+
+{% if failing %}
+  <p class="alert error">{{ failing | length }} source{{ "s" if failing | length != 1 }} could not be refreshed. <a href="/sources">Review sources</a>.</p>
+{% endif %}
+
+{% if children %}
+  <nav class="filters" aria-label="Filter by child">
+    <a href="/calendar?month={{ shown }}" class="chip {% if not selected %}active{% endif %}">All children</a>
+    {% for c in children %}
+      <a href="/calendar?month={{ shown }}&child={{ c.id }}" class="chip {% if selected == c.id %}active{% endif %}"><span class="dot" style="background: {{ c.color }}"></span>{{ c.name }}</a>
+    {% endfor %}
+  </nav>
+{% endif %}
+
+{% if not sources %}
+  <section class="empty">
+    <h2>Your canonical calendar is empty</h2>
+    <p>Add a child and a shared Google calendar to see practices, games, and performances here.</p>
+    <a class="button" href="/setup">Add a child and source</a>
+  </section>
+{% endif %}
+
+<div class="month" role="grid" aria-label="{{ month_label }}">
+  <div class="weekdays" role="row">
+    {% for name in ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] %}<div role="columnheader">{{ name }}</div>{% endfor %}
+  </div>
+  {% for week in weeks %}
+    <div class="week" role="row">
+      {% for day in week %}
+        <div class="day {% if day.month != month %}outside{% endif %} {% if day == today %}today{% endif %}" role="gridcell">
+          <div class="day-number">{{ day.day }}</div>
+          <ul class="events">
+            {% for e in by_day.get(day, []) %}
+              <li class="event" style="border-color: {{ e.child_color }}; --child: {{ e.child_color }}">
+                <span class="event-time">{{ e.time_label }}</span>
+                <span class="event-title">{{ e.title }}</span>
+                <span class="event-meta">{{ e.child_name }} · {{ e.source_label }}{% if e.location %} · {{ e.location }}{% endif %}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+</div>
+<section class="agenda" aria-label="Events in {{ month_label }}">
+  <h2>This month's events</h2>
+  {% set ns = namespace(any=false) %}
+  {% for week in weeks %}{% for day in week %}{% if day.month == month and by_day.get(day) %}
+    {% set ns.any = true %}
+    <div class="agenda-day {% if day == today %}today{% endif %}">
+      <h3>{{ day.strftime("%A, %B ") }}{{ day.day }}</h3>
+      <ul class="events">
+        {% for e in by_day.get(day, []) %}
+          <li class="event" style="border-color: {{ e.child_color }}">
+            <span class="event-time">{{ e.time_label }}</span>
+            <span class="event-title">{{ e.title }}</span>
+            <span class="event-meta">{{ e.child_name }} · {{ e.source_label }}{% if e.location %} · {{ e.location }}{% endif %}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}{% endfor %}{% endfor %}
+  {% if not ns.any %}<p class="muted">No events this month.</p>{% endif %}
+</section>
+<p class="muted">Times are shown in {{ household.time_zone }}.</p>
+{% endblock %}

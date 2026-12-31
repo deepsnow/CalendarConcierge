@@ -1,0 +1,135 @@
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import db, main
+from app.google_calendar import CalendarError, matches_keyword, normalize_google_url, parse_occurrences
+
+SAMPLE = b"""BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Test//EN
+X-WR-TIMEZONE:America/New_York
+BEGIN:VEVENT
+UID:practice-1
+DTSTART;TZID=America/New_York:20270112T170000
+DTEND;TZID=America/New_York:20270112T183000
+RRULE:FREQ=WEEKLY;COUNT=4
+SUMMARY:Varsity soccer practice
+LOCATION:North Field
+END:VEVENT
+BEGIN:VEVENT
+UID:concert-1
+DTSTART;VALUE=DATE:20270115
+SUMMARY:Winter concert
+END:VEVENT
+END:VCALENDAR
+"""
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    db.reset_for_tests(tmp_path / "test.sqlite3")
+    monkeypatch.setattr(main, "fetch_calendar", lambda url: SAMPLE)
+    return TestClient(main.app)
+
+
+def test_normalize_accepts_google_addresses():
+    ics = "https://calendar.google.com/calendar/ical/abc%40group.calendar.google.com/public/basic.ics"
+    assert normalize_google_url(ics) == ics
+    assert normalize_google_url(ics.replace("https://", "webcal://")) == ics
+    embed = "https://calendar.google.com/calendar/embed?src=abc%40group.calendar.google.com&ctz=America%2FNew_York"
+    assert normalize_google_url(embed) == ics
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "",
+        "http://calendar.google.com/calendar/ical/x/public/basic.ics",
+        "https://example.com/calendar/ical/x/public/basic.ics",
+        "https://calendar.google.com.evil.test/calendar/ical/x/public/basic.ics",
+        "https://127.0.0.1/calendar/ical/x/public/basic.ics",
+        "https://calendar.google.com/calendar/render",
+    ],
+)
+def test_normalize_rejects_other_addresses(bad):
+    with pytest.raises(CalendarError):
+        normalize_google_url(bad)
+
+
+def test_parse_expands_recurring_events_and_filters():
+    start = datetime(2027, 1, 1, tzinfo=timezone.utc)
+    end = datetime(2027, 3, 1, tzinfo=timezone.utc)
+    found = parse_occurrences(SAMPLE, start, end, "America/New_York")
+    practices = [o for o in found if o.uid == "practice-1"]
+    assert len(practices) == 4
+    assert practices[0].starts_at == datetime(2027, 1, 12, 22, 0, tzinfo=timezone.utc)
+    concert = next(o for o in found if o.uid == "concert-1")
+    assert concert.all_day
+    assert concert.starts_at == datetime(2027, 1, 15, tzinfo=timezone.utc)
+    assert matches_keyword(practices[0], "soccer")
+    assert not matches_keyword(concert, "soccer")
+
+
+def test_pages_and_source_flow(client):
+    for path in ("/", "/sign-in"):
+        assert client.get(path).status_code == 200
+    assert "empty" in client.get("/calendar").text
+
+    assert client.post("/children", data={"name": "Maya"}, follow_redirects=False).status_code == 303
+    setup = client.get("/setup").text
+    assert "Maya" in setup
+    child_id = db.query_one("select id from children")["id"]
+
+    response = client.post(
+        "/sources",
+        data={
+            "child_id": child_id,
+            "label": "Lincoln High",
+            "calendar_url": "https://calendar.google.com/calendar/ical/school%40group.calendar.google.com/public/basic.ics",
+            "keyword": "soccer",
+            "return_to": "/setup",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert "Lincoln High" in client.get("/sources").text
+    month = client.get("/calendar?month=2027-01").text
+    assert "Varsity soccer practice" in month
+    assert "Winter concert" not in month
+
+    source_id = db.query_one("select id from sources")["id"]
+    client.post(f"/sources/{source_id}/delete")
+    assert db.query("select * from events") == []
+
+
+def test_rejects_non_google_source(client):
+    client.post("/children", data={"name": "Leo"})
+    child_id = db.query_one("select id from children")["id"]
+    response = client.post(
+        "/sources",
+        data={"child_id": child_id, "label": "Other", "calendar_url": "https://example.com/a.ics"},
+        follow_redirects=True,
+    )
+    assert "Google Calendar address" in response.text
+    assert db.query("select * from sources") == []
+
+
+def test_cross_site_writes_are_refused(client):
+    response = client.post("/children", data={"name": "Mallory"}, headers={"sec-fetch-site": "cross-site"})
+    assert response.status_code == 403
+
+
+def test_households_are_separate(client, monkeypatch):
+    client.post("/children", data={"name": "Maya"})
+    from app.identity import dev_viewer
+
+    other = {**dev_viewer(), "sub": "user:other", "name": "Other"}
+    monkeypatch.setattr(main, "get_identity", lambda headers: other)
+    assert '<span class="dot" style="background: #2f6f5e"></span>Maya' not in client.get("/setup").text
+    child_id = db.query_one("select id from children")["id"]
+    client.post(f"/children/{child_id}/delete")
+    assert db.query_one("select id from children where id = %s", (child_id,)) is not None

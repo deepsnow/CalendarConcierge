@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Sign in · CalendarConcierge{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Sign in</h1>
+  {% if identity.verified %}
+    <p>You are signed in{% if identity.name %} as <strong>{{ identity.name }}</strong>{% endif %}{% if identity.email %} ({{ identity.email }}){% endif %}.</p>
+    {% if identity.simulated %}
+      <p class="muted">This local preview uses a simulated viewer named Dev Viewer. It is not a real account.</p>
+    {% endif %}
+    <div class="actions">
+      <a class="button" href="{{ next }}">Continue</a>
+      <a class="button secondary" href="/calendar">Open your calendar</a>
+    </div>
+  {% else %}
+    <p>CalendarConcierge uses Grok Build sign-in. Open this app from its published link and sign in with your Grok Build account, then return to this page.</p>
+    <p class="muted">Reason: {{ identity.reason }}</p>
+    <div class="actions">
+      <a class="button secondary" href="/">Back to the welcome page</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

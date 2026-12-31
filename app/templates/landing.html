@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}CalendarConcierge: one calendar for every practice, game, and recital{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">For parents of busy kids</p>
+  <h1>Every practice, game, and recital on one calendar.</h1>
+  <p class="lead">Schools, teams, and instructors each share schedules in their own way. CalendarConcierge gathers the calendars they already publish and shows your family one up-to-date view.</p>
+  <div class="actions">
+    {% if identity.verified %}
+      <a class="button" href="/calendar">Open your calendar</a>
+      <a class="button secondary" href="/setup">Add a child or source</a>
+    {% else %}
+      <a class="button" href="/sign-in">Sign in to get started</a>
+    {% endif %}
+  </div>
+</section>
+
+<section class="features">
+  <article>
+    <h2>Start with shared calendars</h2>
+    <p>Many public schools publish practice, competition, and performance schedules as shared Google calendars. Paste the calendar's address and CalendarConcierge reads it.</p>
+  </article>
+  <article>
+    <h2>One child at a time</h2>
+    <p>Link each calendar to the child it belongs to, and filter a busy school calendar down to one team or activity with a keyword.</p>
+  </article>
+  <article>
+    <h2>Refresh when plans change</h2>
+    <p>Refresh a source to pull in moved practices, new venues, and cancellations, then see the result in month view.</p>
+  </article>
+</section>
+
+<section class="note">
+  <h2>About this prototype</h2>
+  <p>This first version supports one source type: shared, external calendars from Google. Each household gets a built-in canonical calendar. Support for a household's own Google or Outlook calendar, and for email, text, and team apps, comes later.</p>
+</section>
+{% endblock %}
