@@ -11,6 +11,7 @@ The design rests on five choices:
 3. **Isolate each household.** Data is separated by household in the database and encrypted with a key unique to that household.
 4. **Keep card data out of the system.** A certified payment processor handles payments on its own hosted pages.
 5. **Meet each household where its calendar already is.** A household can keep using its existing online family calendar, and CalendarConcierge provides a calendar only when the household needs one.
+6. **Earn trust through testing.** Quality, reliability, and uptime come from rigorous testing: manual testing by people, a deterministic automated suite that runs from the command line and in CI/CD, and testing by GenAI agents.
 
 ```mermaid
 flowchart LR
@@ -190,6 +191,60 @@ A shared external calendar is a calendar that an organization publishes for many
 
 If the app later partners with schools or handles medical information, FERPA or HIPAA may apply and would need a separate review. Compliance should be confirmed by qualified legal and audit professionals before launch.
 
+## Quality, reliability, and uptime
+
+Parents rely on CalendarConcierge to tell them when a practice moves or a recital is canceled. A missed or wrong update can leave a child waiting at the wrong field. Quality, reliability, and uptime are therefore product requirements, and rigorous testing is how the team meets them. Testing combines three complementary approaches.
+
+### Manual testing
+
+- Testers and product staff follow written test scripts for each release, covering sign-up, adding children and sources, reviewing changes, and notifications.
+- Exploratory sessions look for problems that scripts miss, using real devices: Windows and Mac computers, iPhones, Android phones, and tablets, in current and recent browsers.
+- Usability sessions with parents check that schedules, changes, and alerts are easy to understand under time pressure.
+- Accessibility checks with keyboard navigation and screen readers confirm WCAG 2.2 AA.
+- Each release has a checklist, and a person signs off on the results before the release goes out.
+
+### Automated testing
+
+A deterministic test automation suite runs the same way every time. Developers invoke it from the command line with one command, and the CI/CD pipeline runs it on every change.
+
+| Level | What it checks |
+| --- | --- |
+| Unit tests | Date, time zone, and recurrence handling; keyword filters; schedule-change interpretation rules; permission checks |
+| Connector tests | Reading each source type, including shared Google calendars, calendar feeds, email, and texts, using recorded sample messages and calendars |
+| Integration tests | The database, queues, and calendar sync against real services in a test environment, including Google and Outlook test calendars |
+| End-to-end tests | A browser drives the main flows on desktop and mobile screen sizes, from sign-in through a schedule change appearing on the calendar |
+| Security tests | Household separation, authorization, input validation, and protection against server-side request forgery when fetching calendar links |
+| Performance tests | Response times and queue handling under load, such as many cancellations during a storm |
+| Resilience tests | Behavior when Google, Outlook, email, or notification providers are slow, unavailable, or return errors |
+
+Rules for the suite:
+
+- Tests are deterministic. They use fixed clocks, fixed sample data, and controlled stand-ins for outside services, so a failure always means a real problem.
+- The pipeline blocks a merge or deployment when any test fails.
+- Every fixed defect gets a regression test that reproduces it.
+- The pipeline also runs linting, type checks, dependency and secret scanning, and builds the deployable release.
+- Code coverage is tracked, with higher expectations for schedule interpretation, reconciliation, and access control.
+
+### GenAI agent testing
+
+GenAI agents add testing that fixed scripts cannot easily provide.
+
+- Agents explore the app in a browser the way a parent would, trying unusual paths and reporting what breaks, with screenshots and steps to reproduce.
+- Agents generate varied, realistic schedule messages, such as weather cancellations, venue changes, and vague texts, to test how well updates are interpreted.
+- Agents review code changes and test results for gaps, risky edits, and missing tests.
+- Agents check each page on desktop and mobile layouts after a change and flag visual or accessibility regressions.
+
+Agent findings are leads for people to confirm. A confirmed defect becomes a deterministic automated test, so the suite keeps the fix in place. Agents test against sample data in test environments and never use real families' data.
+
+### Release and operations
+
+- Changes move through development, staging, and production. Staging mirrors production and runs the full automated suite before a release.
+- Releases roll out gradually, with automatic rollback when error rates or failed health checks rise.
+- Monitoring tracks uptime, latency, error rates, queue depth, and whether each source type is still delivering updates. Alerts reach the on-call team.
+- Synthetic checks sign in, load the calendar, and read a test source every few minutes from several regions.
+- Uptime targets and error budgets guide how quickly the team ships changes versus fixes reliability problems.
+- After an incident, a blameless review produces fixes and new tests.
+
 ## Reliability and scale
 
 - Deploy across multiple availability zones, with a standby region for disaster recovery.
@@ -207,3 +262,5 @@ If the app later partners with schools or handles medical information, FERPA or 
 4. Text forwarding, mailbox connections, and partner integrations.
 5. Subscriptions and billing.
 6. Formal compliance audits and broader availability.
+
+From the first prototype onward, every step includes automated tests in CI/CD, manual test passes, and GenAI agent testing before release.
