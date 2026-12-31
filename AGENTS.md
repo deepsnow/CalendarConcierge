@@ -10,6 +10,7 @@ The project hook in `.cursor/hooks.json` creates that file when a prompt is subm
 - If no record exists for the current prompt, create one named with the Eastern Time timestamp, such as `2026-12-28_15-44-00-EST.md`, using the same layout as the existing records, and include `<!-- recorded-by:agent -->`. In a cloud session, commit and push it.
 - If a record exists in a local session and you are not committing anything, leave it for the hook to complete.
 - Keep the prompt verbatim. Do not edit or delete earlier records.
+- Record every prompt and response, even when the user asks for no changes to project files. Such a request covers every file except the prompt history.
 
 ## Terminology and technology
 
