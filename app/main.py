@@ -332,6 +332,23 @@ async def add_child(request: Request):
     return back("/setup", notice=f"Added {name}.")
 
 
+@app.post("/children/{child_id}/edit")
+async def edit_child(request: Request, child_id: str):
+    identity = viewer(request)
+    if not identity["verified"]:
+        return sign_in_redirect(request)
+    household = household_for(identity)
+    child = db.query_one("select * from children where id = %s and household_id = %s", (child_id, household["id"]))
+    if child is None:
+        return back("/setup", error="That child is not in your household.")
+    form = await request.form()
+    name = str(form.get("name", "")).strip()[:60]
+    if name == "":
+        return back("/setup", error="Enter the child's name or nickname.")
+    db.execute("update children set name = %s where id = %s and household_id = %s", (name, child_id, household["id"]))
+    return back("/setup", notice=f"Renamed {child['name']} to {name}." if name != child["name"] else f"{name} is unchanged.")
+
+
 @app.post("/children/{child_id}/delete")
 def delete_child(request: Request, child_id: str):
     identity = viewer(request)
@@ -381,6 +398,36 @@ async def add_source(request: Request):
     if saved["status"] == "error":
         return back(return_to, error=f"Saved {label}, but it could not be read: {saved['last_error']}")
     return back(return_to, notice=f"Added {label} and updated the canonical calendar.")
+
+
+@app.post("/sources/{source_id}/edit")
+async def edit_source(request: Request, source_id: str):
+    identity = viewer(request)
+    if not identity["verified"]:
+        return sign_in_redirect(request)
+    household = household_for(identity)
+    source = owned_source(household["id"], source_id)
+    if source is None:
+        return back("/setup", error="That source is not in your household.")
+    form = await request.form()
+    label = str(form.get("label", "")).strip()[:80]
+    keyword = str(form.get("keyword", "")).strip()[:60]
+    if label == "":
+        return back("/setup", error="Give this source a name, such as the school or team.")
+    try:
+        url = normalize_google_url(str(form.get("calendar_url", "")))
+    except CalendarError as error:
+        return back("/setup", error=str(error))
+    db.execute(
+        "update sources set label = %s, keyword = %s, calendar_url = %s where id = %s and household_id = %s",
+        (label, keyword, url, source_id, household["id"]),
+    )
+    # Re-read the source so the canonical calendar reflects the new address or keyword now.
+    sync_source(owned_source(household["id"], source_id), household["time_zone"])
+    saved = owned_source(household["id"], source_id)
+    if saved["status"] == "error":
+        return back("/setup", error=f"Saved {label}, but it could not be read: {saved['last_error']}")
+    return back("/setup", notice=f"Saved {label} and updated the canonical calendar.")
 
 
 @app.post("/sources/{source_id}/delete")

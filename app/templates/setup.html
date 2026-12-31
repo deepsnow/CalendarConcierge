@@ -23,8 +23,18 @@
         {% for c in children %}
           <li>
             <span><span class="dot" style="background: {{ c.color }}"></span>{{ c.name }}</span>
-            <form method="post" action="/children/{{ c.id }}/delete" onsubmit="return confirm('Remove {{ c.name }} and their sources?')">
-              <button class="link-button" type="submit">Remove</button>
+            <span class="row-actions">
+              <details class="edit" data-target="child-edit-{{ c.id }}">
+                <summary>Edit</summary>
+              </details>
+              <form method="post" action="/children/{{ c.id }}/delete" onsubmit="return confirm('Remove {{ c.name }} and their sources?')">
+                <button class="link-button" type="submit">Remove</button>
+              </form>
+            </span>
+            <form method="post" action="/children/{{ c.id }}/edit" class="stack edit-form" id="child-edit-{{ c.id }}">
+              <label for="child-name-{{ c.id }}">Name or nickname</label>
+              <input id="child-name-{{ c.id }}" name="name" maxlength="60" required value="{{ c.name }}">
+              <button class="button small" type="submit">Save name</button>
             </form>
           </li>
         {% endfor %}
@@ -81,8 +91,21 @@
             {% if s.status == "error" %}<p class="alert error">{{ s.last_error }}</p>{% endif %}
           </div>
           <div class="source-actions">
+            <details class="edit" data-target="source-edit-{{ s.id }}">
+              <summary>Edit</summary>
+            </details>
             <form method="post" action="/sources/{{ s.id }}/delete" onsubmit="return confirm('Remove {{ s.label }} and its events?')"><button class="link-button" type="submit">Remove</button></form>
           </div>
+          <form method="post" action="/sources/{{ s.id }}/edit" class="stack edit-form" id="source-edit-{{ s.id }}">
+              <label for="source-label-{{ s.id }}">Source name</label>
+              <input id="source-label-{{ s.id }}" name="label" maxlength="80" required value="{{ s.label }}">
+              <label for="source-url-{{ s.id }}">Google Calendar address</label>
+              <input id="source-url-{{ s.id }}" name="calendar_url" required inputmode="url" value="{{ s.calendar_url }}">
+              <label for="source-keyword-{{ s.id }}">Keyword filter (optional)</label>
+              <input id="source-keyword-{{ s.id }}" name="keyword" maxlength="60" value="{{ s.keyword }}">
+              <button class="button small" type="submit">Save changes</button>
+            </form>
+
         </li>
       {% endfor %}
     </ul>

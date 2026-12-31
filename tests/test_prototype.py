@@ -251,3 +251,54 @@ def test_poller_checks_sources_once_an_hour(client, monkeypatch):
     assert "Refresh" not in page
     assert "Last checked" in page
     assert client.post(f"/sources/{source['id']}/sync").status_code in (404, 405)
+
+
+def test_edit_child_and_source(client):
+    client.post("/children", data={"name": "Mya"})
+    child_id = db.query_one("select id from children where name = %s", ("Mya",))["id"]
+    client.post(
+        "/sources",
+        data={
+            "child_id": child_id,
+            "label": "Shcool",
+            "calendar_url": "https://calendar.google.com/calendar/ical/s%40group.calendar.google.com/public/basic.ics",
+        },
+    )
+    source_id = db.query_one("select id from sources where label = %s", ("Shcool",))["id"]
+    assert len(db.query("select * from events where source_id = %s", (source_id,))) == 5
+
+    client.post(f"/children/{child_id}/edit", data={"name": "Maya R."})
+    assert db.query_one("select name from children where id = %s", (child_id,))["name"] == "Maya R."
+    client.post(f"/children/{child_id}/edit", data={"name": "  "})
+    assert db.query_one("select name from children where id = %s", (child_id,))["name"] == "Maya R."
+
+    response = client.post(
+        f"/sources/{source_id}/edit",
+        data={
+            "label": "School soccer",
+            "calendar_url": "https://calendar.google.com/calendar/ical/s%40group.calendar.google.com/public/basic.ics",
+            "keyword": "soccer",
+        },
+        follow_redirects=True,
+    )
+    assert "Saved School soccer" in response.text
+    saved = db.query_one("select * from sources where id = %s", (source_id,))
+    assert (saved["label"], saved["keyword"]) == ("School soccer", "soccer")
+    assert len(db.query("select * from events where source_id = %s", (source_id,))) == 4
+
+    client.post(
+        f"/sources/{source_id}/edit",
+        data={"label": "School soccer", "calendar_url": "https://example.com/a.ics", "keyword": ""},
+    )
+    assert db.query_one("select keyword from sources where id = %s", (source_id,))["keyword"] == "soccer"
+
+
+def test_cannot_edit_another_households_records(client, monkeypatch):
+    from app.identity import dev_viewer
+
+    client.post("/children", data={"name": "Owner Child"})
+    child_id = db.query_one("select id from children where name = %s", ("Owner Child",))["id"]
+    other = {**dev_viewer(), "sub": "user:intruder"}
+    monkeypatch.setattr(main, "get_identity", lambda headers: other)
+    client.post(f"/children/{child_id}/edit", data={"name": "Hacked"})
+    assert db.query_one("select name from children where id = %s", (child_id,))["name"] == "Owner Child"

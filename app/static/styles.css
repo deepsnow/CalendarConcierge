@@ -159,3 +159,53 @@ h3 { font-size: 1rem; margin: 22px 0 8px; }
 }
 
 .source-title { font-size: 1.05rem; margin: 0 0 4px; }
+
+.row-actions { display: flex; align-items: flex-start; gap: 14px; }
+.list li { align-items: flex-start; }
+details.edit summary { cursor: pointer; color: var(--accent); font-weight: 600; list-style: none; }
+details.edit summary::-webkit-details-marker { display: none; }
+details.edit summary::after { content: ""; }
+details.edit[open] { flex-basis: 100%; }
+details.edit form { margin-top: 8px; min-width: 260px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.source-actions details.edit form { min-width: 300px; }
+
+/* Edit panels open below their row or card and span the full width. */
+.list li { flex-wrap: wrap; }
+.row-actions { flex-wrap: wrap; justify-content: flex-end; }
+.row-actions details.edit[open] { order: 3; flex-basis: 100%; }
+.source { flex-wrap: wrap; }
+.source-main { flex: 1 1 320px; min-width: 0; }
+.source-actions { flex-wrap: wrap; }
+.source-actions details.edit[open] { order: 3; flex-basis: 100%; }
+details.edit form { min-width: 0; width: 100%; }
+details.edit input { width: 100%; }
+.source-actions details.edit form { min-width: 0; }
+.source-actions form.edit-form { display: none; order: 4; flex-basis: 100%; margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.source-actions details.edit[open] ~ form.edit-form { display: flex; }
+.source-actions { width: auto; }
+.source:has(details.edit[open]) .source-actions { flex-basis: 100%; align-items: stretch; }
+
+/* Final layout for edit controls. */
+.list li { flex-wrap: nowrap; align-items: center; }
+.list li:has(details.edit[open]) { flex-wrap: wrap; }
+.row-actions { flex-wrap: nowrap; align-items: center; }
+.row-actions details.edit[open] { flex-basis: 100%; width: 100%; }
+.source { flex-direction: column; gap: 8px; }
+.source-main { flex: none; width: 100%; }
+.source-actions { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 16px; width: 100%; }
+.source-actions form.edit-form { width: 100%; max-width: 640px; }
+.source-actions details.edit[open] { flex-basis: auto; order: 0; }
+.list li:has(details.edit[open]) .row-actions { flex-basis: 100%; width: 100%; flex-wrap: wrap; justify-content: flex-start; }
+
+/* Edit forms sit outside the action rows and span the full width when opened. */
+.list li { flex-wrap: wrap; }
+.list li > span:first-child { flex: 1 1 auto; }
+.row-actions { margin-left: auto; }
+form.edit-form { display: none; flex-basis: 100%; width: 100%; max-width: 640px; margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+form.edit-form.open { display: flex; }
+.source > form.edit-form { order: 5; }
+.source-actions form.edit-form { display: none; }
+.list li { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.list li > form.edit-form { grid-column: 1 / -1; }
+.row-actions { margin-left: 0; }
+.row-actions details.edit[open] { flex-basis: auto; width: auto; order: 0; }
