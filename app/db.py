@@ -76,7 +76,17 @@ def initialize() -> None:
                 for path in _migration_files():
                     if path.name in done:
                         continue
-                    conn.executescript(_sqlite_schema(path.read_text()))
+                    schema = _sqlite_schema(path.read_text())
+                    # SQLite has no "add column if not exists".
+                    if "add column if not exists" in schema:
+                        table, column = "sources", "last_checked_at"
+                        columns = {row[1] for row in conn.execute(f"pragma table_info({table})")}
+                        if column in columns:
+                            schema = ""
+                        else:
+                            schema = schema.replace("add column if not exists", "add column")
+                    if schema:
+                        conn.executescript(schema)
                     conn.execute("insert into schema_migrations (name) values (?)", (path.name,))
                 conn.commit()
             finally:

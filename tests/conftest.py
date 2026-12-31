@@ -1,8 +1,12 @@
 """Cleanup that runs after the whole automated test run."""
 
+import os
 import sqlite3
 
 import pytest
+
+# Tests drive polling directly; the background thread stays off.
+os.environ["CALENDAR_POLL"] = "0"
 
 from app import db
 

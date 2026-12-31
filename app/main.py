@@ -5,6 +5,7 @@ from __future__ import annotations
 import calendar as cal
 import uuid
 from datetime import date, datetime, timedelta, timezone
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
@@ -22,6 +23,7 @@ from app.google_calendar import (
     normalize_google_url,
     parse_occurrences,
 )
+from app import poller
 from app.identity import get_identity
 
 BASE = Path(__file__).resolve().parent
@@ -31,7 +33,15 @@ MAX_CHILDREN = 20
 MAX_SOURCES = 40
 CHILD_COLORS = ["#2f6f5e", "#b5542a", "#3b5b92", "#8a4f9e", "#a07d1c", "#4f7d8a"]
 
-app = FastAPI(title="CalendarConcierge", docs_url=None, redoc_url=None, openapi_url=None)
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    db.initialize()
+    poller.start()
+    yield
+    poller.stop()
+
+
+app = FastAPI(title="CalendarConcierge", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 templates = Jinja2Templates(directory=BASE / "templates")
 
@@ -127,8 +137,8 @@ def sync_source(source: dict, time_zone: str) -> None:
         )
     except CalendarError as error:
         db.execute(
-            "update sources set status = %s, last_error = %s where id = %s",
-            ("error", str(error), source["id"]),
+            "update sources set status = %s, last_error = %s, last_checked_at = %s where id = %s",
+            ("error", str(error), now.isoformat(), source["id"]),
         )
         return
     kept = [o for o in occurrences if matches_keyword(o, source["keyword"])]
@@ -155,8 +165,11 @@ def sync_source(source: dict, time_zone: str) -> None:
                 ),
             )
         conn.execute(
-            adapt("update sources set status = %s, last_error = %s, last_synced_at = %s where id = %s"),
-            ("ok", "", now.isoformat(), source["id"]),
+            adapt(
+                "update sources set status = %s, last_error = %s, last_synced_at = %s, last_checked_at = %s "
+                "where id = %s"
+            ),
+            ("ok", "", now.isoformat(), now.isoformat(), source["id"]),
         )
 
 
@@ -268,8 +281,11 @@ def setup(request: Request, error: str | None = None, notice: str | None = None)
     zone = ZoneInfo(household["time_zone"])
     sources = sources_of(household["id"])
     for source in sources:
-        synced = parse_stored(source["last_synced_at"])
-        source["synced_label"] = synced.astimezone(zone).strftime("%b %-d, %Y at %-I:%M %p") if synced else "Never"
+        checked = parse_stored(source["last_checked_at"]) or parse_stored(source["last_synced_at"])
+        source["checked_label"] = checked.astimezone(zone).strftime("%b %-d, %Y at %-I:%M %p") if checked else "Not yet"
+        source["next_label"] = (
+            (checked + poller.POLL_INTERVAL).astimezone(zone).strftime("%-I:%M %p") if checked else "Soon"
+        )
     return page(
         request,
         "setup.html",
@@ -365,37 +381,6 @@ async def add_source(request: Request):
     if saved["status"] == "error":
         return back(return_to, error=f"Saved {label}, but it could not be read: {saved['last_error']}")
     return back(return_to, notice=f"Added {label} and updated the canonical calendar.")
-
-
-@app.post("/sources/sync-all")
-def sync_all(request: Request):
-    identity = viewer(request)
-    if not identity["verified"]:
-        return sign_in_redirect(request)
-    household = household_for(identity)
-    sources = sources_of(household["id"])
-    for source in sources:
-        sync_source(source, household["time_zone"])
-    failed = sum(1 for s in sources_of(household["id"]) if s["status"] == "error")
-    if failed:
-        return back("/setup", error=f"{failed} of {len(sources)} sources could not be refreshed.")
-    return back("/setup", notice="Refreshed every source.")
-
-
-@app.post("/sources/{source_id}/sync")
-def sync_one(request: Request, source_id: str):
-    identity = viewer(request)
-    if not identity["verified"]:
-        return sign_in_redirect(request)
-    household = household_for(identity)
-    source = owned_source(household["id"], source_id)
-    if source is None:
-        return back("/setup", error="That source is not in your household.")
-    sync_source(source, household["time_zone"])
-    saved = owned_source(household["id"], source_id)
-    if saved["status"] == "error":
-        return back("/setup", error=f"{saved['label']}: {saved['last_error']}")
-    return back("/setup", notice=f"Refreshed {saved['label']}.")
 
 
 @app.post("/sources/{source_id}/delete")

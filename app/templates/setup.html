@@ -1,15 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Children and sources · CalendarConcierge{% endblock %}
 {% block content %}
-<section class="calendar-head">
-  <div>
-    <h1>Children and sources</h1>
-    <p class="lead">Add the children whose activities you track, link each shared Google calendar to a child, and refresh or remove sources.</p>
-  </div>
-  {% if sources %}
-    <form method="post" action="/sources/sync-all"><button class="button" type="submit">Refresh all sources</button></form>
-  {% endif %}
-</section>
+<h1>Children and sources</h1>
+<p class="lead">Add the children whose activities you track, link each shared Google calendar to a child, and remove sources you no longer need. CalendarConcierge checks every source for changes once an hour.</p>
 
 {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
 {% if notice %}<p class="alert ok" role="status">{{ notice }}</p>{% endif %}
@@ -83,12 +76,11 @@
               {% if s.status == "ok" %}<span class="badge ok">Up to date</span>
               {% elif s.status == "error" %}<span class="badge error">Needs attention</span>
               {% else %}<span class="badge">Not yet read</span>{% endif %}
-              <span class="muted">Last refreshed: {{ s.synced_label }} · {{ s.event_count }} event{{ "s" if s.event_count != 1 }}</span>
+              <span class="muted">Last checked: {{ s.checked_label }} · Next check: {{ s.next_label }} · {{ s.event_count }} event{{ "s" if s.event_count != 1 }}</span>
             </p>
             {% if s.status == "error" %}<p class="alert error">{{ s.last_error }}</p>{% endif %}
           </div>
           <div class="source-actions">
-            <form method="post" action="/sources/{{ s.id }}/sync"><button class="button secondary small" type="submit">Refresh</button></form>
             <form method="post" action="/sources/{{ s.id }}/delete" onsubmit="return confirm('Remove {{ s.label }} and its events?')"><button class="link-button" type="submit">Remove</button></form>
           </div>
         </li>

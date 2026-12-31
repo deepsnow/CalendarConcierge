@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -220,3 +220,34 @@ def test_cleanup_removes_only_test_children(tmp_path, monkeypatch):
     assert [c["name"] for c in db.query("select name from children")] == ["Logan"]
     assert db.query("select * from sources") == []
     assert remove_test_children(path) == 0
+
+
+def test_poller_checks_sources_once_an_hour(client, monkeypatch):
+    from app import poller
+
+    client.post("/children", data={"name": "Poll Child"})
+    child_id = db.query_one("select id from children where name = %s", ("Poll Child",))["id"]
+    client.post(
+        "/sources",
+        data={
+            "child_id": child_id,
+            "label": "Polled",
+            "calendar_url": "https://calendar.google.com/calendar/ical/p%40group.calendar.google.com/public/basic.ics",
+        },
+    )
+    source = db.query_one("select * from sources where label = %s", ("Polled",))
+    assert source["last_checked_at"]
+
+    calls = []
+    monkeypatch.setattr(main, "fetch_calendar", lambda url: calls.append(url) or SAMPLE)
+    checked = datetime.fromisoformat(source["last_checked_at"])
+
+    assert poller.poll_once(checked + timedelta(minutes=59)) == 0
+    assert calls == []
+    assert poller.poll_once(checked + timedelta(hours=1)) == 1
+    assert len(calls) == 1
+
+    page = client.get("/setup").text
+    assert "Refresh" not in page
+    assert "Last checked" in page
+    assert client.post(f"/sources/{source['id']}/sync").status_code in (404, 405)
