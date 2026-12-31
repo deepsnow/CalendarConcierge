@@ -194,3 +194,29 @@ def test_households_are_separate(client, monkeypatch):
     child_id = db.query_one("select id from children")["id"]
     client.post(f"/children/{child_id}/delete")
     assert db.query_one("select id from children where id = %s", (child_id,)) is not None
+
+
+def test_cleanup_removes_only_test_children(tmp_path, monkeypatch):
+    from conftest import remove_test_children
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    path = tmp_path / "cleanup.sqlite3"
+    db.reset_for_tests(path)
+    db.execute(
+        "insert into households (id, owner_sub, name, time_zone, created_at) values (%s, %s, %s, %s, %s)",
+        ("h1", "user:cleanup", "Household", "America/New_York", "2026-12-31T00:00:00+00:00"),
+    )
+    for child_id, name in (("c1", "Alex"), ("c2", "Logan")):
+        db.execute(
+            "insert into children (id, household_id, name, color, created_at) values (%s, %s, %s, %s, %s)",
+            (child_id, "h1", name, "#2f6f5e", "2026-12-31T00:00:00+00:00"),
+        )
+    db.execute(
+        "insert into sources (id, household_id, child_id, label, calendar_url, created_at) values (%s, %s, %s, %s, %s, %s)",
+        ("s1", "h1", "c1", "Test source", "https://calendar.google.com/x", "2026-12-31T00:00:00+00:00"),
+    )
+
+    assert remove_test_children(path) == 1
+    assert [c["name"] for c in db.query("select name from children")] == ["Logan"]
+    assert db.query("select * from sources") == []
+    assert remove_test_children(path) == 0
