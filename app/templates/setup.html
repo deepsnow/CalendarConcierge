@@ -1,8 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Children and sources · CalendarConcierge{% endblock %}
 {% block content %}
-<h1>Children and sources</h1>
-<p class="lead">Tell CalendarConcierge which children have activities to track, then link each shared Google calendar to the child it belongs to.</p>
+<section class="calendar-head">
+  <div>
+    <h1>Children and sources</h1>
+    <p class="lead">Add the children whose activities you track, link each shared Google calendar to a child, and refresh or remove sources.</p>
+  </div>
+  {% if sources %}
+    <form method="post" action="/sources/sync-all"><button class="button" type="submit">Refresh all sources</button></form>
+  {% endif %}
+</section>
 
 {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
 {% if notice %}<p class="alert ok" role="status">{{ notice }}</p>{% endif %}
@@ -38,7 +45,6 @@
     <h2>2. Add a shared Google calendar</h2>
     {% if children %}
       <form method="post" action="/sources" class="stack">
-        <input type="hidden" name="return_to" value="/setup">
         <label for="source-child">Child</label>
         <select id="source-child" name="child_id" required>
           {% for c in children %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
@@ -63,7 +69,34 @@
   </section>
 </div>
 
-{% if sources %}
-  <p><a href="/sources">Manage your {{ sources | length }} source{{ "s" if sources | length != 1 }}</a> or <a href="/calendar">view the canonical calendar</a>.</p>
-{% endif %}
+<section aria-labelledby="your-sources">
+  <h2 id="your-sources">3. Your sources</h2>
+  {% if sources %}
+    <ul class="source-list">
+      {% for s in sources %}
+        <li class="card source">
+          <div class="source-main">
+            <h3 class="source-title">{{ s.label }}</h3>
+            <p><span class="dot" style="background: {{ s.child_color }}"></span>{{ s.child_name }} · Shared Google calendar{% if s.keyword %} · Keyword: {{ s.keyword }}{% endif %}</p>
+            <p class="muted url">{{ s.calendar_url }}</p>
+            <p>
+              {% if s.status == "ok" %}<span class="badge ok">Up to date</span>
+              {% elif s.status == "error" %}<span class="badge error">Needs attention</span>
+              {% else %}<span class="badge">Not yet read</span>{% endif %}
+              <span class="muted">Last refreshed: {{ s.synced_label }} · {{ s.event_count }} event{{ "s" if s.event_count != 1 }}</span>
+            </p>
+            {% if s.status == "error" %}<p class="alert error">{{ s.last_error }}</p>{% endif %}
+          </div>
+          <div class="source-actions">
+            <form method="post" action="/sources/{{ s.id }}/sync"><button class="button secondary small" type="submit">Refresh</button></form>
+            <form method="post" action="/sources/{{ s.id }}/delete" onsubmit="return confirm('Remove {{ s.label }} and its events?')"><button class="link-button" type="submit">Remove</button></form>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+    <p><a href="/calendar">View the canonical calendar</a></p>
+  {% else %}
+    <p class="muted">No sources yet. Add a shared Google calendar above to start filling the canonical calendar.</p>
+  {% endif %}
+</section>
 {% endblock %}

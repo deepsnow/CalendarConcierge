@@ -14,7 +14,7 @@
 </section>
 
 {% if failing %}
-  <p class="alert error">{{ failing | length }} source{{ "s" if failing | length != 1 }} could not be refreshed. <a href="/sources">Review sources</a>.</p>
+  <p class="alert error">{{ failing | length }} source{{ "s" if failing | length != 1 }} could not be refreshed. <a href="/setup">Review sources</a>.</p>
 {% endif %}
 
 {% if children %}

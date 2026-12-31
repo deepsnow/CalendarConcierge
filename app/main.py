@@ -265,24 +265,6 @@ def setup(request: Request, error: str | None = None, notice: str | None = None)
     if not identity["verified"]:
         return sign_in_redirect(request)
     household = household_for(identity)
-    return page(
-        request,
-        "setup.html",
-        identity,
-        household=household,
-        children=children_of(household["id"]),
-        sources=sources_of(household["id"]),
-        error=error,
-        notice=notice,
-    )
-
-
-@app.get("/sources", response_class=HTMLResponse)
-def sources_page(request: Request, error: str | None = None, notice: str | None = None):
-    identity = viewer(request)
-    if not identity["verified"]:
-        return sign_in_redirect(request)
-    household = household_for(identity)
     zone = ZoneInfo(household["time_zone"])
     sources = sources_of(household["id"])
     for source in sources:
@@ -290,7 +272,7 @@ def sources_page(request: Request, error: str | None = None, notice: str | None 
         source["synced_label"] = synced.astimezone(zone).strftime("%b %-d, %Y at %-I:%M %p") if synced else "Never"
     return page(
         request,
-        "sources.html",
+        "setup.html",
         identity,
         household=household,
         children=children_of(household["id"]),
@@ -298,6 +280,13 @@ def sources_page(request: Request, error: str | None = None, notice: str | None 
         error=error,
         notice=notice,
     )
+
+
+@app.get("/sources")
+def sources_page(request: Request):
+    # Source management now lives on the combined Children and sources page.
+    query = f"?{request.url.query}" if request.url.query else ""
+    return RedirectResponse(f"/setup{query}", status_code=308)
 
 
 # Actions
@@ -350,7 +339,7 @@ async def add_source(request: Request):
         return sign_in_redirect(request)
     household = household_for(identity)
     form = await request.form()
-    return_to = "/sources" if form.get("return_to") == "/sources" else "/setup"
+    return_to = "/setup"
     child_id = str(form.get("child_id", ""))
     label = str(form.get("label", "")).strip()[:80]
     keyword = str(form.get("keyword", "")).strip()[:60]
@@ -389,8 +378,8 @@ def sync_all(request: Request):
         sync_source(source, household["time_zone"])
     failed = sum(1 for s in sources_of(household["id"]) if s["status"] == "error")
     if failed:
-        return back("/sources", error=f"{failed} of {len(sources)} sources could not be refreshed.")
-    return back("/sources", notice="Refreshed every source.")
+        return back("/setup", error=f"{failed} of {len(sources)} sources could not be refreshed.")
+    return back("/setup", notice="Refreshed every source.")
 
 
 @app.post("/sources/{source_id}/sync")
@@ -401,12 +390,12 @@ def sync_one(request: Request, source_id: str):
     household = household_for(identity)
     source = owned_source(household["id"], source_id)
     if source is None:
-        return back("/sources", error="That source is not in your household.")
+        return back("/setup", error="That source is not in your household.")
     sync_source(source, household["time_zone"])
     saved = owned_source(household["id"], source_id)
     if saved["status"] == "error":
-        return back("/sources", error=f"{saved['label']}: {saved['last_error']}")
-    return back("/sources", notice=f"Refreshed {saved['label']}.")
+        return back("/setup", error=f"{saved['label']}: {saved['last_error']}")
+    return back("/setup", notice=f"Refreshed {saved['label']}.")
 
 
 @app.post("/sources/{source_id}/delete")
@@ -417,11 +406,11 @@ def delete_source(request: Request, source_id: str):
     household = household_for(identity)
     source = owned_source(household["id"], source_id)
     if source is None:
-        return back("/sources", error="That source is not in your household.")
+        return back("/setup", error="That source is not in your household.")
     with db.connection() as conn:
         conn.execute(db._adapt("delete from events where source_id = %s"), (source_id,))
         conn.execute(db._adapt("delete from sources where id = %s"), (source_id,))
-    return back("/sources", notice=f"Removed {source['label']} and its events.")
+    return back("/setup", notice=f"Removed {source['label']} and its events.")
 
 
 @app.get("/healthz")

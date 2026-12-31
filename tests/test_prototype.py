@@ -153,12 +153,11 @@ def test_pages_and_source_flow(client):
             "label": "Lincoln High",
             "calendar_url": "https://calendar.google.com/calendar/ical/school%40group.calendar.google.com/public/basic.ics",
             "keyword": "soccer",
-            "return_to": "/setup",
         },
         follow_redirects=False,
     )
     assert response.status_code == 303
-    assert "Lincoln High" in client.get("/sources").text
+    assert "Lincoln High" in client.get("/setup").text
     month = client.get("/calendar?month=2027-01").text
     assert "Varsity soccer practice" in month
     assert "Winter concert" not in month

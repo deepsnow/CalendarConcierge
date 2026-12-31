@@ -11,8 +11,7 @@ The first prototype is a Python web app with these pages:
 - **Welcome** (`/`): an introduction to CalendarConcierge.
 - **Sign in** (`/sign-in`): shows the signed-in viewer. The published app uses Grok Build sign-in.
 - **Canonical calendar** (`/calendar`): a month view of every tracked event, with filters for each child.
-- **Children and sources** (`/setup`): add children and link a shared Google calendar to each child.
-- **Manage sources** (`/sources`): refresh or remove sources and see when each was last read.
+- **Children and sources** (`/setup`): add or remove children, link a shared Google calendar to each child, and refresh or remove sources. The old `/sources` address redirects here.
 
 The prototype supports one source type: shared, external calendars from Google, such as a public school's athletics calendar. Paste the calendar's public or secret address in iCal format, its embed link, or the address of a public Google Sites page that shows one calendar. An optional keyword limits a busy calendar to one team or activity.
 

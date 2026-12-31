@@ -13,7 +13,6 @@
       {% if identity.verified %}
         <a href="/calendar" {% if path == "/calendar" %}aria-current="page"{% endif %}>Calendar</a>
         <a href="/setup" {% if path == "/setup" %}aria-current="page"{% endif %}>Children and sources</a>
-        <a href="/sources" {% if path == "/sources" %}aria-current="page"{% endif %}>Manage sources</a>
         <a class="viewer" href="/sign-in">{{ identity.name or "Signed in" }}</a>
       {% else %}
         <a class="button small" href="/sign-in">Sign in</a>
