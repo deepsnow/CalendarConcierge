@@ -42,6 +42,12 @@ def test_normalize_accepts_google_addresses():
     assert normalize_google_url(ics.replace("https://", "webcal://")) == ics
     embed = "https://calendar.google.com/calendar/embed?src=abc%40group.calendar.google.com&ctz=America%2FNew_York"
     assert normalize_google_url(embed) == ics
+    sites = "https://sites.google.com/a/mdirss.org/mdihsevents/school-events/athletic-contests"
+    assert normalize_google_url(sites) == sites
+    assert normalize_google_url(sites + "?authuser=0") == sites
+    assert normalize_google_url(
+        "https://www.google.com/calendar/embed?src=abc%40group.calendar.google.com"
+    ) == ics
 
 
 @pytest.mark.parametrize(
@@ -53,11 +59,67 @@ def test_normalize_accepts_google_addresses():
         "https://calendar.google.com.evil.test/calendar/ical/x/public/basic.ics",
         "https://127.0.0.1/calendar/ical/x/public/basic.ics",
         "https://calendar.google.com/calendar/render",
+        "http://sites.google.com/a/mdirss.org/mdihsevents",
+        "https://sites.google.com.evil.test/a/school",
+        "https://sites.google.com:8443/a/school",
     ],
 )
 def test_normalize_rejects_other_addresses(bad):
     with pytest.raises(CalendarError):
         normalize_google_url(bad)
+
+
+def _page_with(links: str) -> bytes:
+    return f"<html><body>{links}</body></html>".encode()
+
+
+def test_sites_page_resolves_to_its_embedded_calendar(monkeypatch):
+    from app import google_calendar
+
+    page = _page_with(
+        '<a href="https://www.google.com/calendar/embed?color=%234CB052&amp;src=school_abc%40group.calendar.google.com">Open</a>'
+        '<iframe src="https://www.google.com/calendar/embed?src=school_abc%40group.calendar.google.com&amp;mode=agenda"></iframe>'
+    )
+    monkeypatch.setattr(google_calendar, "_download", lambda url, hosts, limit, msg: page)
+    assert google_calendar.resolve_sites_page("https://sites.google.com/a/school/events") == (
+        "https://calendar.google.com/calendar/ical/school_abc%40group.calendar.google.com/public/basic.ics"
+    )
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        _page_with("<p>No calendar here</p>"),
+        _page_with(
+            '<iframe src="https://www.google.com/calendar/embed?src=one%40group.calendar.google.com"></iframe>'
+            '<iframe src="https://www.google.com/calendar/embed?src=two%40group.calendar.google.com"></iframe>'
+        ),
+    ],
+)
+def test_sites_page_needs_exactly_one_calendar(monkeypatch, page):
+    from app import google_calendar
+
+    monkeypatch.setattr(google_calendar, "_download", lambda url, hosts, limit, msg: page)
+    with pytest.raises(CalendarError):
+        google_calendar.resolve_sites_page("https://sites.google.com/a/school/events")
+
+
+def test_download_refuses_redirects_to_other_hosts(monkeypatch):
+    from app import google_calendar
+
+    class Redirect:
+        status_code = 302
+        headers = {"location": "https://169.254.169.254/latest/meta-data"}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr(google_calendar.httpx, "stream", lambda *a, **k: Redirect())
+    with pytest.raises(CalendarError):
+        google_calendar._download("https://sites.google.com/a/school", {"sites.google.com"}, 1000, "too large")
 
 
 def test_parse_expands_recurring_events_and_filters():
@@ -114,7 +176,7 @@ def test_rejects_non_google_source(client):
         data={"child_id": child_id, "label": "Other", "calendar_url": "https://example.com/a.ics"},
         follow_redirects=True,
     )
-    assert "Google Calendar address" in response.text
+    assert "https://calendar.google.com/" in response.text
     assert db.query("select * from sources") == []
 
 

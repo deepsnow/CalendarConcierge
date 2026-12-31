@@ -14,7 +14,7 @@ The first prototype is a Python web app with these pages:
 - **Children and sources** (`/setup`): add children and link a shared Google calendar to each child.
 - **Manage sources** (`/sources`): refresh or remove sources and see when each was last read.
 
-The prototype supports one source type: shared, external calendars from Google, such as a public school's athletics calendar. Paste the calendar's public or secret address in iCal format, or its embed link. An optional keyword limits a busy calendar to one team or activity.
+The prototype supports one source type: shared, external calendars from Google, such as a public school's athletics calendar. Paste the calendar's public or secret address in iCal format, its embed link, or the address of a public Google Sites page that shows one calendar. An optional keyword limits a busy calendar to one team or activity.
 
 ### How it is built
 
@@ -35,6 +35,9 @@ Then open http://127.0.0.1:43127.
 
 To try it, add a child and use Google's public US holidays calendar:
 `https://calendar.google.com/calendar/ical/en.usa%23holiday%40group.v.calendar.google.com/public/basic.ics`
+
+Or use a school athletics page on Google Sites:
+`https://sites.google.com/a/mdirss.org/mdihsevents/school-events/athletic-contests`
 
 ### Tests
 
