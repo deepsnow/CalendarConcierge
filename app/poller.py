@@ -1,8 +1,8 @@
-"""Hourly polling of shared calendar sources.
+"""Polling of shared calendar sources every four hours.
 
 A background thread wakes every minute and re-reads each source whose last
-successful or failed check is at least an hour old. A source is read right
-away when it is added, so the first check happens then.
+successful or failed check is at least four hours old. A source is read right
+away when it is added or edited, so the first check happens then.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 from app import db
 
-POLL_INTERVAL = timedelta(hours=1)
+POLL_INTERVAL = timedelta(hours=4)
 WAKE_EVERY_SECONDS = 60
 
 log = logging.getLogger("calendarconcierge.poller")

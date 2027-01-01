@@ -222,7 +222,7 @@ def test_cleanup_removes_only_test_children(tmp_path, monkeypatch):
     assert remove_test_children(path) == 0
 
 
-def test_poller_checks_sources_once_an_hour(client, monkeypatch):
+def test_poller_checks_sources_every_four_hours(client, monkeypatch):
     from app import poller
 
     client.post("/children", data={"name": "Poll Child"})
@@ -242,9 +242,9 @@ def test_poller_checks_sources_once_an_hour(client, monkeypatch):
     monkeypatch.setattr(main, "fetch_calendar", lambda url: calls.append(url) or SAMPLE)
     checked = datetime.fromisoformat(source["last_checked_at"])
 
-    assert poller.poll_once(checked + timedelta(minutes=59)) == 0
+    assert poller.poll_once(checked + timedelta(hours=3, minutes=59)) == 0
     assert calls == []
-    assert poller.poll_once(checked + timedelta(hours=1)) == 1
+    assert poller.poll_once(checked + timedelta(hours=4)) == 1
     assert len(calls) == 1
 
     page = client.get("/setup").text

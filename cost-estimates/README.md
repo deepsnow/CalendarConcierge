@@ -10,3 +10,5 @@ These are the four operating-cost estimates prepared for CalendarConcierge. Pric
 | [Publish in Grok on Pro](04-grok-publish-pro.md) | Same 30-day Grok publish, on a legacy Pro account | $20 for the Pro plan. No extra hosting fee listed. |
 
 The Pro estimate replaces the Premium plan line in the first Grok estimate. The Postgres estimate replaces the SQLite database line in the first AWS estimate.
+
+These estimates assumed the earlier schedule, which checked each source once an hour. CalendarConcierge now checks each source every four hours. The published prices in these estimates do not depend on how often a source is checked.
