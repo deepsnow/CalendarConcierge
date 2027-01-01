@@ -48,7 +48,7 @@ Or use a school athletics page on Google Sites:
 
 - `docs/app-names.md`: the name suggestions that led to CalendarConcierge.
 - `docs/architecture.md`: the recommended architecture, security design, and compliance targets.
-- `cost-estimates/`: the four operating-cost estimates for publishing in Grok and for running on AWS.
+- `cost-estimates/`: the operating-cost estimates for publishing in Grok and for running on AWS.
 - `prompt-history/`: a timestamped record of each prompt and its response.
 - `AGENTS.md`: instructions for agents working in this project.
 - `.cursor/hooks.json` and `.cursor/hooks/record-prompt.mjs`: automatic recording of prompts and responses. The recorder needs Node.js on your PATH.
